@@ -1,10 +1,11 @@
 {
   "groups": [
-    {"name": "Solar system", "about": "the Sun, the Moon and the planets",
+    {"name": "Solar system", "about": "the Sun, the Moon, the planets and comets",
      "types": [
        {"name": "Sun", "about": "our star"},
        {"name": "Moon", "about": "our nearest neighbour, about 384,000 km away"},
-       {"name": "Planets", "about": "the planets that orbit the Sun"}
+       {"name": "Planets", "about": "the planets that orbit the Sun"},
+       {"name": "Comets", "about": "balls of ice and dust that grow a glowing head as they near the Sun"}
      ]},
     {"name": "Deep sky", "about": "everything far beyond the solar system",
      "types": [
