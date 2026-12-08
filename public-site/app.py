@@ -221,6 +221,26 @@ def require_admin(fn):
 
 # ---------- public pages ----------
 
+
+def save_thumb(img, path, max_w=640):
+    """Grid thumbnail, max 640 px wide. Animated GIFs (comet, Jupiter's moons) keep every frame, timing and
+    looping so they play in the gallery grid too; everything else is a single still frame."""
+    width, height = img.size
+    size = (max_w, max(1, round(height * max_w / width))) if width > max_w else (width, height)
+    if getattr(img, "is_animated", False) and img.format == "GIF":
+        from PIL import ImageSequence
+        frames, durations = [], []
+        for fr in ImageSequence.Iterator(img):
+            durations.append(fr.info.get("duration", img.info.get("duration", 100)))
+            frames.append(fr.convert("RGB").resize(size, Image.LANCZOS))
+        frames[0].save(path, format="GIF", save_all=True, append_images=frames[1:], duration=durations,
+                       loop=img.info.get("loop", 0), optimize=False)
+        return
+    thumb_img = img.convert("RGB") if img.mode not in ("RGB", "L") else img.copy()
+    if size != (width, height):
+        thumb_img = thumb_img.resize(size, Image.LANCZOS)
+    thumb_img.save(path, quality=86)
+
 @app.route("/")
 def gallery():
     conn = db.get_db()
@@ -818,10 +838,7 @@ def api_photos():
     except Exception:
         full_path.unlink(missing_ok=True); conn.close(); return jsonify(error="bad image"), 400
     width, height = img.size
-    thumb_img = img.convert("RGB") if img.mode not in ("RGB", "L") else img.copy()
-    if width > 640:
-        thumb_img = thumb_img.resize((640, max(1, round(height * 640 / width))), Image.LANCZOS)
-    thumb_img.save(db.DATA_DIR / "thumb" / safe, quality=86)
+    save_thumb(img, db.DATA_DIR / "thumb" / safe)
     featured = 1 if meta.get("featured", True) else 0; ts = now_iso()
     cur = conn.execute("INSERT INTO photos (filename, title, object, kind, taken, frames, sub, total_exp, filter, gain, notes, credit, request_id, created_at, width, height, bytes, featured) "
                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -855,10 +872,7 @@ def api_photo_replace_file(photo_id):
         tmp.unlink(missing_ok=True); conn.close(); return jsonify(error="bad image"), 400
     full_path = db.DATA_DIR / "full" / row["filename"]; tmp.replace(full_path)
     width, height = img.size
-    thumb_img = img.convert("RGB") if img.mode not in ("RGB", "L") else img.copy()
-    if width > 640:
-        thumb_img = thumb_img.resize((640, max(1, round(height * 640 / width))), Image.LANCZOS)
-    thumb_img.save(db.DATA_DIR / "thumb" / row["filename"], quality=86)
+    save_thumb(img, db.DATA_DIR / "thumb" / row["filename"])
     conn.execute("UPDATE photos SET width = ?, height = ?, bytes = ? WHERE id = ?", (width, height, full_path.stat().st_size, photo_id))
     bump(conn); conn.commit(); conn.close()
     return jsonify(ok=True, id=photo_id, width=width, height=height)
