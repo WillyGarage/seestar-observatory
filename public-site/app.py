@@ -260,7 +260,8 @@ def photo_page(photo_id):
     it = next((i for i in items if i["id"] == photo_id), None)
     if it is None:
         abort(404)
-    proto = request.headers.get("X-Forwarded-Proto", request.scheme)
+    local = request.host.split(":")[0] in ("127.0.0.1", "localhost")
+    proto = request.headers.get("X-Forwarded-Proto") or ("http" if local else "https")     # the proxy may not pass it; the site is https
     return render_template("gallery.html", items=items, active="gallery", now=now, types=photo_types(),
                            open_photo=it, site_base=f"{proto}://{request.host}")
 
