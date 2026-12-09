@@ -107,6 +107,21 @@ let ITEMS = {{ items | tojson }};
 const $ = s => document.querySelector(s);
 const fdate = s => new Date(s).toLocaleString([], {year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const fsize = b => b > 1e6 ? (b/1048576).toFixed(1)+' MB' : Math.round(b/1024)+' KB';
+// Exposure tags in plain words: "11 h 26 min of light" and "1,373 × 30 s frames" (was "41190 total", "1373 frames").
+// Short exposures (Moon, Sun, planets: video or split-second frames) show the frame count and length only.
+function dur(sec){ sec = Math.round(sec); if (sec < 60) return sec + ' s'; const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+  return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; }
+function expTags(i){
+  const t = [], n = i.frames || 0, sub = +i.sub || 0, fmt = x => x.toLocaleString();
+  if (sub >= 1) {
+    const total = i.total_exp || n * sub;
+    if (n > 1 && total) t.push(`${dur(total)} of light`);
+    if (n > 1) t.push(`${fmt(n)} \u00d7 ${sub} s frames`); else if (n === 1) t.push(`one ${sub}-second frame`);
+  } else if (i.sub == null && i.total_exp >= 60) {      // mixed-length frames (mosaics): total light + count
+    t.push(`${dur(i.total_exp)} of light`); if (n > 1) t.push(`${fmt(n)} frames`);
+  } else if (n > 1) t.push(sub > 0 ? `${fmt(n)} frames of 1/${Math.round(1 / sub)} s` : `${fmt(n)} frames`);
+  return t.map(x => `<span class="tag">${x}</span>`).join('');
+}
 const esc = s => (s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // Types come from static/photo_types.json: groups (Solar system, Deep sky, Other) of types, each with a plain description
@@ -199,8 +214,7 @@ function card(i){
         <div class="t">${i.title}</div>
         <div class="o">${i.object} &middot; ${fdate(i.taken)}</div>
         <div class="tags">
-          ${i.total_exp?`<span class="tag">${i.total_exp} total</span>`:''}
-          ${i.frames>1?`<span class="tag">${i.frames} frames</span>`:''}
+          ${expTags(i)}
           ${i.filter&&i.filter!=='None'?`<span class="tag">${i.filter} filter</span>`:''}
           <span class="tag">${i.width}&times;${i.height}</span>
         </div>
@@ -281,8 +295,7 @@ function infoHtml(i){
     <h2>${esc(i.title)}</h2>
     <div class="o">${esc(i.object)} &middot; ${fdate(i.taken)}${i.kind ? ' &middot; ' + esc(i.kind) : ''}</div>
     <div class="tags">
-      ${i.total_exp?`<span class="tag">${i.total_exp} total</span>`:''}
-      ${i.frames>1?`<span class="tag">${i.frames} frames</span>`:''}
+      ${expTags(i)}
       ${i.filter&&i.filter!=='None'?`<span class="tag">${esc(i.filter)} filter</span>`:''}
       <span class="tag">${i.width}&times;${i.height}</span>
     </div>
