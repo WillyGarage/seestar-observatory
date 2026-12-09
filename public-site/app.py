@@ -192,7 +192,7 @@ def inject_site():
         nv = notice_view(conn)
     finally:
         conn.close()
-    return {"site_title": SITE_TITLE, "site_subtitle": SITE_SUBTITLE, "owner_name": OWNER_NAME,
+    return {"site_title": SITE_TITLE, "site_subtitle": SITE_SUBTITLE, "owner_name": OWNER_NAME, "build": BUILD,
             "status": sv, "notice": nv, "version": ver,
             "is_admin": bool(session.get("admin"))}
 
@@ -293,11 +293,18 @@ def gallery_json():
     return jsonify(items)
 
 
+# Code version: changes on every deploy, so open pages (and the installed app) reload themselves to pick up new code.
+import hashlib as _hl
+BUILD = _hl.sha1(b"".join(f.read_bytes() for f in sorted(list(Path(__file__).parent.glob("templates/*.html")) +
+                 list(Path(__file__).parent.glob("static/*.js")) + list(Path(__file__).parent.glob("static/*.css")) +
+                 [Path(__file__)]))).hexdigest()[:12]
+
+
 @app.route("/state")
 def state():
     conn = db.get_db()
     try:
-        return jsonify(version=get_state(conn, "version")[0] or "0",
+        return jsonify(version=get_state(conn, "version")[0] or "0", build=BUILD,
                        status=status_view(conn), notice=notice_view(conn))
     finally:
         conn.close()

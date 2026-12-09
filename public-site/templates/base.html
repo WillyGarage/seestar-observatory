@@ -35,7 +35,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
 // re-render (or reload) when anything changed on the site. Polling, not push: waitress has a
 // small thread pool and held connections would exhaust it.
 (function(){
-  let ver = "{{ version }}";
+  let ver = "{{ version }}"; const build = "{{ build }}";
   const b = document.getElementById('banner');
   async function tick(){
     try{
@@ -53,6 +53,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
       b.className = 'status ' + d.status.cls;
       b.querySelector('.txt').textContent = d.status.text;
       b.querySelector('.when').textContent = d.status.when;
+      // new code deployed: reload so this page runs it (wait while a picture is open in the viewer)
+      if(d.build && d.build !== build){ const pv = document.getElementById('pv'); if(!(pv && pv.classList.contains('open'))){ location.reload(); return; } }
       if(d.version !== ver){ ver = d.version; if(window.onSiteChange) window.onSiteChange(); else location.reload(); }
     }catch(_){}
   }

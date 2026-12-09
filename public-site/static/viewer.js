@@ -10,7 +10,7 @@
 #pv .pvstage{position:absolute;inset:0;overflow:hidden;cursor:default}
 #pv .pvinfo{background:#fff;color:#1b1d21;min-height:var(--peek);border-radius:14px 14px 0 0;margin-top:-6px;position:relative}
 #pv .pvinfo:empty{display:none}
-#pv img{cursor:zoom-in}#pv.zoomed img,#pv.zoomed .pvstage{cursor:grab}#pv.drag img,#pv.drag .pvstage{cursor:grabbing}
+#pv img{cursor:zoom-in}#pv.nozoom img{cursor:default}#pv.zoomed img,#pv.zoomed .pvstage{cursor:grab}#pv.drag img,#pv.drag .pvstage{cursor:grabbing}
 #pv img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;max-height:none;will-change:transform;image-rendering:auto}
 #pv img.pvlo{filter:blur(2px)}
 #pv .pvbar{position:absolute;left:0;right:0;display:flex;align-items:center;gap:8px;padding:10px 12px;color:#e8ebf0;
@@ -62,6 +62,7 @@
     img.style.transform = `translate(${x}px,${y}px) scale(${s})`;
     const atFit = Math.abs(s - fit) < 1e-3, big = fit < one() * 0.999, pct = Math.round(s / one() * 100);
     el.classList.toggle('zoomed', !atFit);
+    el.classList.toggle('nozoom', atFit && !big);      // already whole at 100% or more: a click would do nothing
     zb.hidden = !big && atFit;
     const narrow = innerWidth <= 560;
     zb.textContent = atFit ? (narrow ? '1:1' : '1:1  Every pixel') : (narrow ? 'Fit' : 'Fit to screen');
