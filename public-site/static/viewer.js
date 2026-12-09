@@ -29,22 +29,23 @@
   padding:7px 14px;font:13px system-ui,sans-serif;pointer-events:none;transition:opacity .6s;white-space:nowrap}
 #pv .pvhero .pvnav{background:#0008;border:1px solid #ffffff33}#pv .pvhero .pvnav:hover{background:#000c}
 #pv .xb{gap:6px}
-#pv .ib[hidden]{display:none}
 @media(max-width:560px){#pv .pvttl span,#pv .lbl{display:none}#pv .pvtop button{padding:0 11px}}
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'pv';
   el.innerHTML = `<div class="pvhero"><div class="pvstage"><img alt="" draggable="false"></div>
 <div class="pvbar pvtop"><div class="pvttl"><b></b><span></span></div>
- <button class="zb" title="Show every pixel (or click the picture)"></button><button class="ib" title="About this picture">&#9662;<span class="lbl"> Info</span></button><button class="xb" title="Back to the gallery (Esc)">&#10005;<span class="lbl"> Close</span></button></div>
+ <button class="zb" title="Show every pixel (or click the picture)"></button><button class="xb" title="Back to the gallery (Esc)">&#10005;<span class="lbl"> Close</span></button></div>
 <button class="pvnav pvprev" aria-label="Previous">&#8249;</button><button class="pvnav pvnext" aria-label="Next">&#8250;</button>
 <div class="pvbar pvbot"><span class="pvpill"></span></div><div class="pvhint"></div></div><div class="pvinfo"></div>`;
   document.body.appendChild(el);
   const stage = el.querySelector('.pvstage'), img = el.querySelector('img'), zb = el.querySelector('.zb'),
         pill = el.querySelector('.pvpill'), hint = el.querySelector('.pvhint'), info = el.querySelector('.pvinfo'),
-        ib = el.querySelector('.ib'), hero = el.querySelector('.pvhero');
+        hero = el.querySelector('.pvhero');
   let opts = {};
   const toInfo = () => el.scrollTo({top: hero.offsetHeight - 6, behavior: 'smooth'});
+  const infoOpen = () => el.scrollTop > 20;
+  const toggleInfo = () => infoOpen() ? el.scrollTo({top: 0, behavior: 'smooth'}) : toInfo();
   let list = [], idx = 0, W = 0, H = 0, iw = 1, ih = 1, s = 1, x = 0, y = 0, fit = 1, anim = 0;
 
   function size() { W = stage.clientWidth; H = stage.clientHeight; fit = Math.min(W / iw, H / ih); }
@@ -71,13 +72,14 @@
     x = cx - (cx - x) * ns / s; y = cy - (cy - y) * ns / s; s = ns; draw(smooth);
   }
   const toFit = () => { s = fit; x = 0; y = 0; draw(true); };
-  function toggle(cx = W / 2, cy = H / 2) { Math.abs(s - fit) < 1e-3 ? zoomTo(Math.max(one(), fit * 2), cx, cy, true) : toFit(); }
+  // whole picture -> every pixel (100%); a picture already shown whole at 100% or more has nothing more to show, so stays put
+  function toggle(cx = W / 2, cy = H / 2) { if (Math.abs(s - fit) > 1e-3) return toFit(); if (fit < one() * 0.999) zoomTo(one(), cx, cy, true); }
 
   function show(i) {
     idx = (i + list.length) % list.length; const it = list[idx];
     el.querySelector('.pvttl b').textContent = it.title || ''; el.querySelector('.pvttl span').textContent = it.sub || '';
     el.querySelector('.pvprev').hidden = el.querySelector('.pvnext').hidden = list.length < 2;
-    info.innerHTML = it.info || ''; el.classList.toggle('hasinfo', !!it.info); ib.hidden = !it.info; el.scrollTop = 0;
+    info.innerHTML = it.info || ''; el.classList.toggle('hasinfo', !!it.info); el.scrollTop = 0;
     iw = it.w || 1000; ih = it.h || 1000; size(); s = fit; x = 0; y = 0;
     img.style.width = iw + 'px'; img.style.height = ih + 'px';
     img.classList.add('pvlo'); img.src = it.thumb || it.full; draw(false);
@@ -152,7 +154,8 @@
   }, { passive: false });
   zb.onclick = () => toggle();
   el.querySelector('.xb').onclick = () => close();
-  ib.onclick = toInfo;
+  // click the story text to open or close it (buttons and links inside keep their own clicks)
+  info.addEventListener('click', e => { if (e.target.closest('button,a,.acts,.url')) return; toggleInfo(); });
   el.querySelector('.pvprev').onclick = () => show(idx - 1);
   el.querySelector('.pvnext').onclick = () => show(idx + 1);
   addEventListener('keydown', e => {
