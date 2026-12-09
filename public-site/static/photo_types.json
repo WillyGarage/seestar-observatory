@@ -17,7 +17,8 @@
      ]},
     {"name": "Other", "about": "things closer to home",
      "types": [
-       {"name": "Satellites", "about": "spacecraft in orbit around Earth"}
+       {"name": "Satellites", "about": "spacecraft in orbit around Earth"},
+       {"name": "Aircraft", "about": "planes caught crossing in front of the stars"}
      ]}
   ],
   "internal": ["Site survey", "AI-enhanced"]
