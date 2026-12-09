@@ -1,4 +1,15 @@
 {% extends "base.html" %}
+{% block title %}{% if open_photo %}{{ open_photo.title }} · {{ site_title }}{% else %}{{ site_title }}{% endif %}{% endblock %}
+{% block head %}{% if open_photo %}
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="{{ site_title }}">
+<meta property="og:title" content="{{ open_photo.title }}">
+<meta property="og:description" content="{{ (open_photo.notes or '')[:280] }}">
+<meta property="og:url" content="{{ site_base }}/photo/{{ open_photo.id }}">
+<meta property="og:image" content="{{ site_base }}/thumb/{{ open_photo.filename }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="{{ (open_photo.notes or '')[:280] }}">
+{% endif %}{% endblock %}
 {% block body %}
 <style>
 .nowcard{max-width:1200px;margin:4px auto 10px;padding:0 20px}
@@ -8,6 +19,20 @@
 .nowcard .k{font-size:12px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:#2f9e5b}
 .nowcard .w{font-size:19px;font-weight:700;line-height:1.25;color:#1b1d21}
 .nowcard .d{font-size:13.5px;color:#4a5160;margin-top:2px}
+.pvi{max-width:860px;margin:0 auto;padding:14px 20px 40px;font-size:14.5px;line-height:1.55}
+.pvi .grab{width:40px;height:4px;border-radius:2px;background:#d3d8de;margin:0 auto 10px}
+.pvi h2{margin:0;font-size:19px;font-weight:650;letter-spacing:-.01em}
+.pvi .o{font-size:13px;margin-top:2px}
+.pvi .tags{margin-top:10px}.pvi .tag{font-size:12px}
+.pvi .notes{font-size:14.5px;color:#2b2f36;margin-top:12px}
+.pvi .credit{font-size:13px}
+.pvi .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.pvi .acts .like{margin-top:0;font-size:13px;padding:5px 11px}
+.pvi .share{display:inline-flex;align-items:center;gap:6px;border:1px solid #d3d8de;background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;color:#1b1d21}
+.pvi .share:hover{border-color:#a9b0b9}
+.pvi .share.done{background:#eaf3ea;border-color:#b9d9b9;color:#215a21}
+.pvi .url{font-size:12px;color:#8a91a0;word-break:break-all}
+a.ph{display:block}
 </style>
 <div class="nowcard" id="nowcard" {{ '' if now and now.active else 'hidden' }}><div class="in">
   <span class="pulse" aria-hidden="true"></span>
@@ -75,7 +100,7 @@
   <th data-k="title">Name<span class="ar"></span></th><th data-k="object">Object<span class="ar"></span></th><th data-k="kind">Type<span class="ar"></span></th>
   <th data-k="taken">Taken<span class="ar"></span></th><th data-k="frames">Frames<span class="ar"></span></th><th data-k="pixels">Size<span class="ar"></span></th><th data-k="bytes">File<span class="ar"></span></th>
 </tr></thead><tbody></tbody></table>
-<script src="/static/viewer.js?v=3"></script>
+<script src="/static/viewer.js?v=4"></script>
 <script>
 let ITEMS = {{ items | tojson }};
 const $ = s => document.querySelector(s);
@@ -151,7 +176,7 @@ function render(){
   deal($('#grid'), a.slice(LATEST_N));
   if (!a.length) $('#grid').innerHTML = '<div class="empty">Nothing here yet.</div>';
   $('#list tbody').innerHTML = a.map(i=>`
-    <tr><td class="n"><a href="/full/${i.filename}">${i.title}</a></td><td>${i.object}</td><td>${i.kind}</td>
+    <tr><td class="n"><a href="/photo/${i.id}" data-f="${i.filename}">${i.title}</a></td><td>${i.object}</td><td>${i.kind}</td>
     <td>${fdate(i.taken)}</td><td>${i.frames??''}</td>
     <td>${i.width}&times;${i.height}</td><td>${fsize(i.bytes)}</td></tr>`).join('');
   arrows();
@@ -168,7 +193,7 @@ let NC = 0; addEventListener('resize', () => { const n = ncols(); if (n !== NC) 
 function card(i){
   return `
     <div class="card">
-      <img loading="lazy" src="/thumb/${i.filename}" data-f="${i.filename}" alt="${i.title}">
+      <a class="ph" href="/photo/${i.id}"><img loading="lazy" src="/thumb/${i.filename}" data-f="${i.filename}" alt="${esc(i.title)}"></a>
       <div class="meta">
         <div class="t">${i.title}</div>
         <div class="o">${i.object} &middot; ${fdate(i.taken)}</div>
@@ -215,7 +240,7 @@ function view(v){
   const l = v==='list';
   $('#grid').hidden=l; $('#list').hidden=!l;
   $('#blist').classList.toggle('on',l); $('#bgrid').classList.toggle('on',!l);
-  history.replaceState(null,'',l?'#list':'#');
+  if (!location.pathname.startsWith('/photo/')) history.replaceState(history.state,'',l?'/#list':'/');
 }
 $('#bgrid').onclick=()=>view('grid');
 $('#blist').onclick=()=>view('list');
@@ -226,9 +251,8 @@ async function toggleLike(btn){
     const r = await fetch('/like/'+encodeURIComponent(btn.dataset.f), {method:'POST'});
     const d = await r.json();
     if(d.ok){
-      btn.classList.toggle('on', d.liked);
-      btn.setAttribute('aria-pressed', d.liked ? 'true' : 'false');
-      btn.querySelector('.n').textContent = d.likes;
+      document.querySelectorAll('.like').forEach(b => { if (b.dataset.f !== btn.dataset.f) return;     // grid card and viewer stay in step
+        b.classList.toggle('on', d.liked); b.setAttribute('aria-pressed', d.liked ? 'true' : 'false'); b.querySelector('.n').textContent = d.likes; });
       const it = ITEMS.find(x=>x.filename===btn.dataset.f);
       if(it){ it.likes = d.likes; it.liked = d.liked ? 1 : 0; }
       if(d.capped){
@@ -245,21 +269,66 @@ $('#grid').onclick = $('#latest').onclick = e => {
   if(btn){ toggleLike(btn); return; }
   const img = e.target.closest('img[data-f]');
   if(!img) return;
-  openViewer(img.dataset.f);
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.button > 0) return;      // let the browser open /photo/<id> in a new tab
+  e.preventDefault(); openViewer(img.dataset.f);
 };
 // Photo viewer (static/viewer.js): whole picture first, every pixel on click; next/previous follow the current sort and filter.
-function openViewer(f){
-  const a = sorted();
-  const list = a.map(i => ({full: '/full/'+i.filename, thumb: '/thumb/'+i.filename, title: i.title,
-    sub: [i.object, fdate(i.taken), `${i.width}\u00d7${i.height} pixels`].filter(Boolean).join(' \u00b7 '), w: i.width, h: i.height}));
-  Viewer.open(list, Math.max(0, a.findIndex(i => i.filename === f)));
+// Every picture has its own address, /photo/<id>: the viewer keeps the address bar on the picture shown (copy it to share),
+// Back closes the viewer, and opening /photo/<id> directly shows the gallery with that picture open.
+function infoHtml(i){
+  return `<div class="pvi"><div class="grab"></div>
+    <h2>${esc(i.title)}</h2>
+    <div class="o">${esc(i.object)} &middot; ${fdate(i.taken)}${i.kind ? ' &middot; ' + esc(i.kind) : ''}</div>
+    <div class="tags">
+      ${i.total_exp?`<span class="tag">${i.total_exp} total</span>`:''}
+      ${i.frames>1?`<span class="tag">${i.frames} frames</span>`:''}
+      ${i.filter&&i.filter!=='None'?`<span class="tag">${esc(i.filter)} filter</span>`:''}
+      <span class="tag">${i.width}&times;${i.height}</span>
+    </div>
+    ${i.notes?`<div class="notes">${i.notes}</div>`:''}
+    <div class="credit">Requested by ${esc(i.req_id ? (i.submitter_name || 'Anonymous') : (i.credit || 'AI'))}</div>
+    <div class="acts">
+      <button class="like ${i.liked?'on':''}" data-f="${i.filename}" aria-pressed="${i.liked?'true':'false'}" title="Like this photo"><span class="heart">&hearts;</span><span class="n">${i.likes||0}</span></button>
+      <button class="share" data-id="${i.id}" data-t="${esc(i.title)}">&#128279; Copy link</button>
+    </div>
+    <div class="url">${location.origin}/photo/${i.id}</div>
+  </div>`;
 }
+let VIEW_PUSHED = false, VIEW_BASE = '/';
+function openViewer(f, fromUrl){
+  const a = sorted(); let k = a.findIndex(i => i.filename === f), list = a;
+  if (k < 0) { list = ITEMS; k = Math.max(0, ITEMS.findIndex(i => i.filename === f)); }     // filtered out: page through everything
+  const items = list.map(i => ({full: '/full/'+i.filename, thumb: '/thumb/'+i.filename, title: i.title, id: i.id, info: infoHtml(i),
+    sub: [i.object, fdate(i.taken), `${i.width}\u00d7${i.height} pixels`].filter(Boolean).join(' \u00b7 '), w: i.width, h: i.height}));
+  if (!fromUrl && !location.pathname.startsWith('/photo/')) { VIEW_BASE = location.pathname + location.hash; history.pushState({pv: 1}, '', '/photo/' + list[k].id); VIEW_PUSHED = true; }
+  Viewer.open(items, k, {
+    onShow: it => { if (location.pathname !== '/photo/' + it.id) history.replaceState(history.state, '', '/photo/' + it.id); document.title = it.title + ' \u00b7 ' + SITE_TITLE; },
+    onClose: () => { document.title = SITE_TITLE;
+      if (VIEW_PUSHED) { VIEW_PUSHED = false; history.back(); } else history.replaceState(null, '', VIEW_BASE); },
+  });
+}
+const SITE_TITLE = {{ site_title | tojson }};
+addEventListener('popstate', () => {
+  const m = location.pathname.match(/^\/photo\/(\d+)/);
+  if (m) { const it = ITEMS.find(i => String(i.id) === m[1]); if (it) { VIEW_PUSHED = false; VIEW_BASE = '/'; openViewer(it.filename, true); } }
+  else { VIEW_PUSHED = false; Viewer.close(true); document.title = SITE_TITLE; }
+});
+document.addEventListener('click', async e => {
+  if (!e.target.closest('#pv')) return;
+  const lk = e.target.closest('.like'); if (lk) { toggleLike(lk); return; }
+  const sh = e.target.closest('.share'); if (!sh) return;
+  const url = location.origin + '/photo/' + sh.dataset.id;
+  if (navigator.share && matchMedia('(hover:none)').matches) { try { await navigator.share({title: sh.dataset.t, url}); } catch(_) {} return; }
+  try { await navigator.clipboard.writeText(url); } catch(_) { const t = document.createElement('textarea'); t.value = url; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+  sh.classList.add('done'); sh.textContent = '\u2713 Link copied'; setTimeout(() => { sh.classList.remove('done'); sh.innerHTML = '&#128279; Copy link'; }, 1800);
+});
 $('#list').addEventListener('click', e => {
-  const l = e.target.closest('a[href^="/full/"]');
+  const l = e.target.closest('a[data-f]');
   if(!l || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  e.preventDefault(); openViewer(decodeURIComponent(l.getAttribute('href').slice(6)));
+  e.preventDefault(); openViewer(l.dataset.f);
 });
 render();
+{% if open_photo %}openViewer({{ open_photo.filename | tojson }}, true);{% endif %}
 window.onSiteChange = async () => {
   try { const r = await fetch('/gallery.json', {cache:'no-store'}); if(r.ok){ ITEMS = await r.json(); ITEMS.forEach(i => i.pixels = (i.width || 0) * (i.height || 0)); buildKinds(); render(); } } catch(_) {}
 };

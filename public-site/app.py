@@ -250,6 +250,21 @@ def gallery():
     return render_template("gallery.html", items=items, active="gallery", now=now, types=photo_types())
 
 
+@app.route("/photo/<int:photo_id>")
+def photo_page(photo_id):
+    """Shareable address for one picture: the gallery with that picture open in the viewer (and link-preview tags)."""
+    conn = db.get_db()
+    items = gallery_items(conn)
+    now = now_view(conn)
+    conn.close()
+    it = next((i for i in items if i["id"] == photo_id), None)
+    if it is None:
+        abort(404)
+    proto = request.headers.get("X-Forwarded-Proto", request.scheme)
+    return render_template("gallery.html", items=items, active="gallery", now=now, types=photo_types(),
+                           open_photo=it, site_base=f"{proto}://{request.host}")
+
+
 @app.route("/sw.js")
 def service_worker():
     """Served from the root so the app's service worker covers the whole site."""
