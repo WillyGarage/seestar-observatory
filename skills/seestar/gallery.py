@@ -43,6 +43,8 @@ def public_info(m, f):
     }
     if m.get("request_id"):
         info["request_id"] = m["request_id"]
+    if m.get("quality") is not None:     # 12-17: was never sent, so every new post sat unscored at the bottom of "best"
+        info["quality"] = m["quality"]
     return info
 
 import config
