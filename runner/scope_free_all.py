@@ -24,6 +24,8 @@ def delete(path, is_dir=False):
     o.close()
 from datetime import timedelta
 RECENT = datetime.now(timezone.utc) - timedelta(minutes=30)   # skip folders the scope may still be writing
+if os.environ.get("FINAL") == "1":      # end of night, scope parked and writing nothing: free the last folders too
+    RECENT = HI                         # (12-19: the 30-min skip left the last two Abell 31 batches on the scope)
 freed = kept = 0; folders = []
 for name, isd, sz, m in S.listdir(t, "MyWorks"):
     if not isd:
