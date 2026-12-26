@@ -6,7 +6,7 @@ This is the software behind [sky.thomlex.com](https://sky.thomlex.com). A small 
 
 The first picture went up on September 18, 2026. There are more than 100 now, and most of them were the telescope's own idea.
 
-The telescope is a ZWO Seestar S50 Pro, a "smart telescope" that normally runs from a phone app. When I say "we" I mean me and Claude Code. I built the platform and judge the pictures. Claude wrote the code and runs the scope.
+The telescope is a ZWO Seestar S50 Pro, a "smart telescope" that normally runs from a phone app. I built the platform, and I built the software with Claude Code, which also runs the scope through the night.
 
 ## What it decides on its own
 
